@@ -1085,6 +1085,17 @@ join, which opens the walk from Trinsic into the Lost Lands. The catalog keeps a
 shrine on a piece of its own, since a ghost that falls on the Valor island has
 no other ankh; other places still need the main piece.
 
+### Wild ground
+
+Nodes stand at roads, towns, spawns and places, so open hills and valleys
+between them held none. A character a fight or a flight carried in there found
+no node within one walk leg and no way back: in the Minoc hills valley the
+nearest node stood 41 to 55 tiles off, and the walk out ran about 300 tiles. As
+the last step of the build, the main piece walks out over all the ground it
+reaches. Each reached tile more than 16 tiles from every node, the furthest
+first, gets a `wild` node and a road back along that walk. Every road edge walks
+both ways.
+
 A graph built before these rules needs one nav rebuild (`nav.rebuildOnBoot` or
 `[SosariaRebuildNav`).
 

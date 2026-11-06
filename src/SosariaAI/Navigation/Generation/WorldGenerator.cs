@@ -79,6 +79,9 @@ public static class WorldGenerator
         // The roof cuts come before the ground walk, so the roads it lays rejoin the pieces
         // they split off. The catalog is built on this graph, so it must be the final one.
         IndoorRoute.Repair(nodes, isIndoor, walker);
+        // Last, the open ground between the places: every road it lays walks both ways from
+        // a joined node, so it needs no repair pass after it.
+        TerrainRoute.CoverWild(nodes, walker, WalkLine.Outdoors(isIndoor));
         return new NavGraph(facet, nodes);
     }
 

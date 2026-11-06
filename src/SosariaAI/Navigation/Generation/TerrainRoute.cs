@@ -68,6 +68,18 @@ public static class TerrainRoute
 
     public const string RoadNamePrefix = "road";
 
+    /// <summary>Name of the road nodes laid into the wild ground (<see cref="CoverWild"/>).</summary>
+    public const string WildNamePrefix = "wild";
+
+    /// <summary>
+    /// Furthest a tile the walk reaches may lie from every node before a road is laid to it.
+    /// A walker driven off its road by a fight looks for a node within one pathfinder leg, and
+    /// in winding hills the walk to a node that far is often ten times the straight line: in
+    /// the Minoc hills the nearest node stood 41 to 55 tiles off, past the leg, and the walk
+    /// to it ran about 300 tiles. Half a road edge keeps a node a short walk away.
+    /// </summary>
+    public const int WildCoverReach = RoadSpacing / 2;
+
     /// <summary>
     /// Furthest a piece the spread missed may lie from the joined ground for a tile walk to
     /// join it: one pathfinder leg. Further pieces are islands or dungeon floors.
@@ -124,6 +136,119 @@ public static class TerrainRoute
         }
 
         return joined + JoinWhereWalksMeet(nodes, walker, keep, pass);
+    }
+
+    /// <summary>
+    /// Lays roads into the ground the walk from the joined graph reaches but no node stands
+    /// near. Nodes stand only at roads, towns, spawns and places, so open hills and valleys
+    /// between them held none, and a walker a fight carried in there found no node within a
+    /// leg and no way back. Every outdoor node in the joined ground walks out at once; each
+    /// reached tile further than <see cref="WildCoverReach"/> from every node, furthest
+    /// first, gets a node and a road back along the walk. One road out to the far edge of a
+    /// valley covers the tiles it passes on the way. Returns how many roads were laid.
+    /// </summary>
+    /// <param name="walker">How the walker stands and steps; <see cref="Standable.Walker"/> on a live map.</param>
+    /// <param name="keep">Where a road may run, such as <see cref="WalkLine.Outdoors"/>, or null for anywhere the walker steps.</param>
+    public static int CoverWild(List<NavNode> nodes, TileWalker walker, Func<int, int, int, bool> keep)
+    {
+        if (nodes == null || nodes.Count == 0 || walker == null)
+        {
+            return 0;
+        }
+
+        var componentOf = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var largest = LargestGroundComponent(nodes, componentOf);
+
+        if (largest < 0)
+        {
+            return 0;
+        }
+
+        var reached = GateReach(nodes, componentOf, largest);
+        var sources = new List<NavNode>();
+
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            var node = nodes[i];
+
+            if (!string.IsNullOrWhiteSpace(node.Name) && !node.Indoor && reached.Contains(node.Name))
+            {
+                sources.Add(node);
+            }
+        }
+
+        var visits = new Dictionary<Cell, Visit>();
+        Spread(visits, sources, walker, keep);
+        var covered = IndexSources(nodes);
+        var roadAt = new Dictionary<(int X, int Y), NavNode>();
+        var laid = 0;
+
+        foreach (var cell in FurthestFirst(visits, sources))
+        {
+            var tile = visits[cell].Tile;
+
+            if (NearestSource(tile, covered, WildCoverReach) != null)
+            {
+                continue;
+            }
+
+            var trail = Trail(cell, visits);
+            var stops = PlanStops(tile, trail, at => roadAt.ContainsKey((at.X, at.Y)), walker, keep, out var end);
+
+            if (stops == null)
+            {
+                continue;
+            }
+
+            var before = nodes.Count;
+            var wild = RoadNode(tile, roadAt, nodes, WildNamePrefix);
+            LayRoad(wild, trail, stops, end, sources[visits[cell].Source], roadAt, nodes, WildNamePrefix);
+
+            for (var i = before; i < nodes.Count; i++)
+            {
+                AddToIndex(covered, nodes[i]);
+            }
+
+            laid++;
+        }
+
+        return laid;
+    }
+
+    /// <summary>
+    /// The reached cells, the furthest from the node whose walk reached them first, so the
+    /// roads run out to the far edge before the near tiles are judged.
+    /// </summary>
+    private static List<Cell> FurthestFirst(Dictionary<Cell, Visit> visits, IReadOnlyList<NavNode> sources)
+    {
+        var cells = new List<(int Distance, Cell Cell)>(visits.Count);
+
+        foreach (var (cell, visit) in visits)
+        {
+            cells.Add((NavMetric.Chebyshev(visit.Tile, sources[visit.Source].Location), cell));
+        }
+
+        cells.Sort(static (a, b) =>
+        {
+            var byDistance = b.Distance.CompareTo(a.Distance);
+
+            if (byDistance != 0)
+            {
+                return byDistance;
+            }
+
+            var byX = a.Cell.X.CompareTo(b.Cell.X);
+            return byX != 0 ? byX : a.Cell.Y.CompareTo(b.Cell.Y);
+        });
+
+        var ordered = new List<Cell>(cells.Count);
+
+        for (var i = 0; i < cells.Count; i++)
+        {
+            ordered.Add(cells[i].Cell);
+        }
+
+        return ordered;
     }
 
     private static int ConnectOnce(
@@ -224,7 +349,7 @@ public static class TerrainRoute
             var node = stranded[i];
             var piece = componentOf[node.Name];
 
-            if (done.Contains(piece) || NearestSource(node, index) is not { } source)
+            if (done.Contains(piece) || NearestSource(node.Location, index, TileTrailReach) is not { } source)
             {
                 continue;
             }
@@ -263,7 +388,7 @@ public static class TerrainRoute
                     continue;
                 }
 
-                LayRoad(from, trail, stops, end, to, roadAt, nodes, pass);
+                LayRoad(from, trail, stops, end, to, roadAt, nodes, RoadStem(pass));
                 done.Add(piece);
                 joined++;
                 break;
@@ -273,32 +398,40 @@ public static class TerrainRoute
         return joined;
     }
 
-    private static Dictionary<(int X, int Y), List<NavNode>> IndexSources(List<NavNode> sources)
+    private static Dictionary<(int X, int Y), List<NavNode>> IndexSources(IReadOnlyList<NavNode> sources)
     {
         var index = new Dictionary<(int X, int Y), List<NavNode>>();
 
         for (var i = 0; i < sources.Count; i++)
         {
-            var key = (sources[i].X / SourceSector, sources[i].Y / SourceSector);
-
-            if (!index.TryGetValue(key, out var list))
-            {
-                index[key] = list = [];
-            }
-
-            list.Add(sources[i]);
+            AddToIndex(index, sources[i]);
         }
 
         return index;
     }
 
-    /// <summary>The joined-ground node nearest to <paramref name="node"/> within <see cref="TileTrailReach"/>, or null.</summary>
-    private static NavNode NearestSource(NavNode node, Dictionary<(int X, int Y), List<NavNode>> index)
+    private static void AddToIndex(Dictionary<(int X, int Y), List<NavNode>> index, NavNode node)
+    {
+        var key = (node.X / SourceSector, node.Y / SourceSector);
+
+        if (!index.TryGetValue(key, out var list))
+        {
+            index[key] = list = [];
+        }
+
+        list.Add(node);
+    }
+
+    /// <summary>
+    /// The indexed node nearest to <paramref name="at"/> within <paramref name="reach"/>
+    /// tiles, or null. The reach must not pass <see cref="SourceSector"/>.
+    /// </summary>
+    private static NavNode NearestSource(Point3D at, Dictionary<(int X, int Y), List<NavNode>> index, int reach)
     {
         NavNode best = null;
-        var bestDistance = TileTrailReach + 1;
-        var sectorX = node.X / SourceSector;
-        var sectorY = node.Y / SourceSector;
+        var bestDistance = reach + 1;
+        var sectorX = at.X / SourceSector;
+        var sectorY = at.Y / SourceSector;
 
         for (var dx = -1; dx <= 1; dx++)
         {
@@ -311,7 +444,7 @@ public static class TerrainRoute
 
                 for (var i = 0; i < list.Count; i++)
                 {
-                    var distance = NavMetric.Chebyshev(node.Location, list[i].Location);
+                    var distance = NavMetric.Chebyshev(at, list[i].Location);
 
                     if (distance < bestDistance)
                     {
@@ -598,7 +731,7 @@ public static class TerrainRoute
             return false;
         }
 
-        LayRoad(from, trail, stops, end, to, roadAt, nodes, pass);
+        LayRoad(from, trail, stops, end, to, roadAt, nodes, RoadStem(pass));
         return true;
     }
 
@@ -679,7 +812,7 @@ public static class TerrainRoute
                 continue;
             }
 
-            LayRoad(stranded, trail, stops, end, sources[visits[cell].Source], roadAt, nodes, pass);
+            LayRoad(stranded, trail, stops, end, sources[visits[cell].Source], roadAt, nodes, RoadStem(pass));
             return true;
         }
 
@@ -698,14 +831,14 @@ public static class TerrainRoute
         NavNode source,
         Dictionary<(int X, int Y), NavNode> roadAt,
         List<NavNode> nodes,
-        int pass
+        string stem
     )
     {
         var previous = stranded;
 
         for (var i = 0; i < stops.Count; i++)
         {
-            var road = RoadNode(trail[stops[i]], roadAt, nodes, pass);
+            var road = RoadNode(trail[stops[i]], roadAt, nodes, stem);
             GraphConnect.LinkForRoad(previous, road);
             previous = road;
         }
@@ -832,11 +965,14 @@ public static class TerrainRoute
         }
     }
 
+    /// <summary>The name stem of the roads a pass lays: road0, road1 and on.</summary>
+    private static string RoadStem(int pass) => $"{RoadNamePrefix}{pass}";
+
     private static NavNode RoadNode(
         Point3D tile,
         Dictionary<(int X, int Y), NavNode> roadAt,
         List<NavNode> nodes,
-        int pass
+        string stem
     )
     {
         if (roadAt.TryGetValue((tile.X, tile.Y), out var existing))
@@ -848,7 +984,7 @@ public static class TerrainRoute
         {
             // The list only grows, so its length is a name no earlier node holds, even
             // when the graph is walked again after it was loaded or repaired.
-            Name = $"{RoadNamePrefix}{pass}-{nodes.Count}",
+            Name = $"{stem}-{nodes.Count}",
             X = tile.X,
             Y = tile.Y,
             Z = tile.Z,

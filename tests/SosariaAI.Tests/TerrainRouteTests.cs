@@ -507,4 +507,74 @@ public class TerrainRouteTests
 
         Assert.Null(TerrainRoute.PlanStops(Point3D.Zero, trail, null, TestWalkers.Ground(static (x, _, _) => x != 1, null), null, out _));
     }
+
+    private const int ValleyWidth = 4;
+    private const int ValleyEastX = 160;
+    private const int ValleySouthY = 120;
+    private const int IslandMin = 300;
+    private const int IslandMax = 320;
+    private const int NearGroundEastX = 24;
+    private const int StreetX = 20;
+
+    /// <summary>
+    /// A road east out of town, then a bend south into a long valley, and an island no walk
+    /// reaches. The valley's far end lies far past a leg from every node.
+    /// </summary>
+    private static bool ValleyGround(int x, int y, int _) =>
+        x >= 0 && x <= ValleyEastX && y >= 0 && y <= ValleyWidth ||
+        x >= ValleyEastX - ValleyWidth && x <= ValleyEastX && y >= 0 && y <= ValleySouthY ||
+        x >= IslandMin && x <= IslandMax && y >= IslandMin && y <= IslandMax;
+
+    private static List<NavNode> TownStreet()
+    {
+        var town = Node("town", 0, 2);
+        var street = Node("street", StreetX, 2);
+        GraphConnect.LinkForRoad(town, street);
+        return [town, street];
+    }
+
+    [Fact]
+    public void CoverWild_LaysRoadsToTheFarValley_ThatWalkBothWaysToTown()
+    {
+        var walker = TestWalkers.Ground(ValleyGround, null);
+        var nodes = TownStreet();
+
+        var laid = TerrainRoute.CoverWild(nodes, walker, ValleyGround);
+
+        Assert.True(laid > 0);
+        var graph = Rebuild(nodes);
+        var byName = nodes.ToDictionary(n => n.Name);
+
+        foreach (var node in nodes)
+        {
+            Assert.True(graph.SameComponent("town", node.Name), $"{node.Name} is not joined to town");
+
+            foreach (var other in node.Connects.Select(name => byName[name]))
+            {
+                Assert.True(WalkLine.Reaches(walker, node.Location, other.Location), $"edge {node.Location} -> {other.Location} does not walk");
+            }
+        }
+
+        for (var y = 0; y <= ValleySouthY; y += TerrainRoute.GridStep)
+        {
+            var tile = new Point3D(ValleyEastX - ValleyWidth / 2, y, 0);
+            Assert.Contains(nodes, node => NavMetric.Chebyshev(node.Location, tile) <= TerrainRoute.WildCoverReach + TerrainRoute.GridStep);
+        }
+
+        Assert.DoesNotContain(nodes, node => node.X >= IslandMin && node.Y >= IslandMin);
+        Assert.All(
+            nodes.Where(node => node.Name is not ("town" or "street")),
+            node => Assert.StartsWith(TerrainRoute.WildNamePrefix, node.Name, StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void CoverWild_GroundNearNodes_LaysNothing()
+    {
+        Func<int, int, int, bool> nearGround = static (x, y, _) => x >= 0 && x <= NearGroundEastX && y >= 0 && y <= ValleyWidth;
+        var nodes = TownStreet();
+
+        Assert.Equal(0, TerrainRoute.CoverWild(nodes, TestWalkers.Ground(nearGround, null), nearGround));
+        Assert.Equal(2, nodes.Count);
+    }
 }
