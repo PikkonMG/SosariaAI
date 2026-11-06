@@ -119,7 +119,13 @@ public sealed class CharacterMotor
     /// </summary>
     public MoveResult DoMoveImpl(Direction direction, bool badStateOk = true)
     {
-        if (InBadState() || !CanMoveNow)
+        if (BadState() is var bad and not StepRefusal.None)
+        {
+            LastRefusal = bad;
+            return MoveResult.BadState;
+        }
+
+        if (!CanMoveNow)
         {
             return MoveResult.BadState;
         }
@@ -127,6 +133,7 @@ public sealed class CharacterMotor
         if (EntersGuards(direction))
         {
             HeldAtGuardLine = true;
+            LastRefusal = StepRefusal.GuardLine;
             return MoveResult.Blocked;
         }
 
@@ -139,12 +146,20 @@ public sealed class CharacterMotor
         {
             ConsumeStep();
             HeldAtGuardLine = false;
+            LastRefusal = StepRefusal.None;
             Trail.Note(_character.Map, _character.Location);
             return MoveResult.Success;
         }
 
+        LastRefusal = StepRefusal.Blocked;
         return MoveResult.Blocked;
     }
+
+    /// <summary>
+    /// Why the last step a walk asked for was refused, kept until a step is taken. The step
+    /// clock is not a refusal: a walker waits on it between every two steps.
+    /// </summary>
+    public StepRefusal LastRefusal { get; private set; }
 
     /// <summary>
     /// True when the last step this walk asked for was refused at the guard line (see
@@ -826,10 +841,17 @@ public sealed class CharacterMotor
         _approach.Reset();
     }
 
-    private bool InBadState(bool ignoreClock = false) =>
-        _character.Deleted || _character.Frozen || _character.Paralyzed ||
-        !People.InWorld(_character) ||
-        !ignoreClock && _character.Spell?.IsCasting == true;
+    private bool InBadState(bool ignoreClock = false) => BadState(ignoreClock) != StepRefusal.None;
+
+    private StepRefusal BadState(bool ignoreClock = false) =>
+        StepRefusals.BadStateOf(
+            _character.Deleted,
+            People.InWorld(_character),
+            _character.Frozen,
+            _character.Paralyzed,
+            _character.Spell?.IsCasting == true,
+            ignoreClock
+        );
 
     private static bool IsSuccess(MoveResult result) =>
         result is MoveResult.Success or MoveResult.SuccessAutoTurn;

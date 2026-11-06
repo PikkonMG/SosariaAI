@@ -1551,11 +1551,12 @@ public sealed class TravelSkill : Skill
         if (SosariaSettings.LogActivity)
         {
             logger.Information(
-                "{Name} stalled walking toward {Target} at {From} on leg {Leg}",
+                "{Name} stalled walking toward {Target} at {From} on leg {Leg}: {Refusal}",
                 _character?.Name,
                 ResolveTileGoal() ?? TileGoal(),
                 _character?.Location,
-                leg
+                leg,
+                StepRefusals.Describe(_character?.Motor.LastRefusal ?? StepRefusal.None)
             );
         }
     }
