@@ -350,7 +350,7 @@ public static partial class TalkDefaults
         ),
         new(
             TalkCategory.OrderGoTo,
-            "a group leader sends the group to the place its run goes, in party chat. {place} is the place.",
+            "a group leader sets off to the place its run goes and the group follows it, in party chat. {place} is the place.",
             [
                 "heading to {place}", "going to {place}, follow", "{place} next, lets go", "moving to {place}", "{place}, on me",
                 "off to {place}", "lets go {place}", "heading {place} now", "to {place}, stay close", "{place}, follow me"

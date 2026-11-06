@@ -736,17 +736,18 @@ public static class PartyOrders
         }
 
         LastTrip[leader.Serial] = trip;
-        var given = false;
+        var follows = false;
 
         foreach (var member in members)
         {
             if (member is SosariaCharacter bot)
             {
-                given |= Give(bot, new PartyOrder(PartyOrderKind.GoTo, leader.Serial, now, Place: target.At, PlaceName: target.Place));
+                Give(bot, PartyOrderRules.TripOrder(leader.Serial, now));
+                follows |= Current(bot) is { Kind: PartyOrderKind.Follow };
             }
         }
 
-        if (given)
+        if (follows)
         {
             Say(leader, GoToTag, Serial.Zero, TalkCategory.OrderGoTo, new TalkSlots { Place = target.Place }, now);
         }

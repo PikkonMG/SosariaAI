@@ -382,7 +382,7 @@ order replaces the old one. Every order settles back to Follow.
 |---|---|---|
 | Follow | follow me, on me, come, with me, lets go | Walks behind the leader. This is the rest state in a party. |
 | Hold | wait here, hold, stay, stop, wait | Stands, faces the leader, and fights back if hit. Follows again after a new order or 5 minutes. |
-| Go to place | go to X, lets go to X, head to X, take me to X, lead the way to X | Walks to X by the roads, on foot. Pauses while the leader is more than 12 tiles behind. Holds at X until the leader gets there, then Follows. X is a place in the destination catalog: a town, a dungeon, a bank, a moongate. An unknown place gets "where is that?" and no order. |
+| Go to place | go to X, lets go to X, head to X, take me to X, lead the way to X | Walks to X by the roads, on foot. Holds at X until the leader gets there, then Follows. X is a place in the destination catalog: a town, a dungeon, a bank, a moongate. An unknown place gets "where is that?" and no order. |
 | Attack | attack, kill it, get it, attack NAME | Fights the leader's target; else the named creature in sight; else the nearest one. A blow that would be a crime is refused. Follows again when the foe dies. |
 | Back | fall back, back off, retreat | Stands down from its fight and keeps close to the leader for 30 seconds without taking the leader's foe, then Follows. |
 | Regroup | regroup, to me, come to me, come here, gather | Drops what it does and walks to whoever said it, then Follows once beside them. Any player in the party may say it, not only the leader. |
@@ -407,7 +407,7 @@ only as the order goes out, once per 20 seconds for the same matter:
 
 | Moment | Order | Line |
 |---|---|---|
-| The group's run begins | Go to place | "heading to {place}" |
+| The group's run begins | Follow, so the members go where the leader goes, gates and moongates too | "heading to {place}" |
 | The leader takes a foe | Attack, to the members whose blow is no crime | "get the {foe}" |
 | A member falls more than 12 tiles behind while the leader walks a trip, out of a fight | Hold to the others, Follow to the one behind, and the leader waits | "hold up, waiting for {name}" |
 | A member in a fight drops below 40% of its hits | Back, to that member | "{name} fall back" |

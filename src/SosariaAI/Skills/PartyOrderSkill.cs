@@ -11,9 +11,9 @@ namespace SosariaAI.Skills;
 /// Runs the party order that stands for a member (<see cref="PartyOrders.Current"/>), and
 /// switches when a new one replaces it. Follow and Back walk behind the leader; Regroup walks
 /// to whoever gave it, the leader or a member that called "come to me", and settles beside
-/// it; Hold stands and faces the leader; Go to walks to the place by the roads, pausing while
-/// the leader is far behind, and holds there until the leader arrives; Attack takes the target
-/// and leaves the blows to the combat brain. Done only when no order stands any more.
+/// it; Hold stands and faces the leader; Go to walks to the place by the roads and holds there
+/// until the leader arrives; Attack takes the target and leaves the blows to the combat brain.
+/// Done only when no order stands any more.
 /// </summary>
 public sealed class PartyOrderSkill : Skill
 {
@@ -22,7 +22,6 @@ public sealed class PartyOrderSkill : Skill
     private SosariaCharacter _character;
     private PartyOrder _running;
     private Skill _inner;
-    private bool _pausedForLeader;
 
     public override string Name => SkillKinds.PartyOrder;
 
@@ -31,7 +30,6 @@ public sealed class PartyOrderSkill : Skill
         _character = character;
         _running = null;
         _inner = null;
-        _pausedForLeader = false;
 
         if (!People.InWorld(character))
         {
@@ -174,23 +172,6 @@ public sealed class PartyOrderSkill : Skill
             return SkillStatus.Running;
         }
 
-        var leader = GameParty.LeaderToFollow(_character);
-        var leaderPresent = leader is { Deleted: false };
-        var sameMap = leaderPresent && leader.Map == _character.Map;
-        var distance = sameMap ? (int)_character.GetDistanceToSqrt(leader) : 0;
-
-        if (PartyOrderRules.PausesWalk(leaderPresent, sameMap, distance))
-        {
-            if (!_pausedForLeader)
-            {
-                _pausedForLeader = true;
-                _character.Motor.Stop();
-            }
-
-            return SkillStatus.Running;
-        }
-
-        _pausedForLeader = false;
         var status = _inner.Tick();
 
         if (status == SkillStatus.Done)
@@ -251,6 +232,5 @@ public sealed class PartyOrderSkill : Skill
     {
         _inner?.Abort();
         _inner = null;
-        _pausedForLeader = false;
     }
 }

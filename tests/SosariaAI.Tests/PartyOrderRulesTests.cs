@@ -1,4 +1,5 @@
 using System;
+using Server;
 using SosariaAI.Behaviour;
 using Xunit;
 
@@ -166,8 +167,18 @@ public class PartyOrderRulesTests
         Assert.True(PartyOrderRules.CountsForLag(PartyOrderKind.Follow));
         Assert.False(PartyOrderRules.CountsForLag(PartyOrderKind.GoTo));
         Assert.False(PartyOrderRules.CountsForLag(PartyOrderKind.Hold));
-        Assert.True(PartyOrderRules.PausesWalk(leaderPresent: true, sameMap: true, PartyOrderRules.LagTiles + 1));
-        Assert.False(PartyOrderRules.PausesWalk(leaderPresent: false, sameMap: true, 100));
+    }
+
+    [Fact]
+    public void TripOrder_MembersFollowTheLeader_NotWalkAlone()
+    {
+        var now = new DateTime(2026, 10, 22, 1, 0, 0);
+        var order = PartyOrderRules.TripOrder((Serial)0x7D01, now);
+
+        Assert.Equal(PartyOrderKind.Follow, order.Kind);
+        Assert.Equal((Serial)0x7D01, order.From);
+        Assert.Equal(Point3D.Zero, order.Place);
+        Assert.True(PartyOrderRules.CountsForLag(order.Kind));
     }
 
     [Fact]

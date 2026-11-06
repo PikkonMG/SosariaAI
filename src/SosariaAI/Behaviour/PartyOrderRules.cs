@@ -1,4 +1,5 @@
 using System;
+using Server;
 using System.Collections.Generic;
 using SosariaAI.Combat;
 using SosariaAI.Common;
@@ -332,7 +333,10 @@ public static class PartyOrderRules
     /// <summary>A follower standing still this long, far from its leader, is stuck.</summary>
     public static bool IsStuck(DateTime stillSince, DateTime now) => TimeRules.Passed(stillSince, now, StuckAfter);
 
-    /// <summary>A walk to a place pauses while the leader is far behind on the same map.</summary>
-    public static bool PausesWalk(bool leaderPresent, bool sameMap, int distance) =>
-        leaderPresent && LagsBehind(sameMap, distance);
+    /// <summary>
+    /// The order a bot leader gives each member when its run sets off: follow it, as its words
+    /// say ("{place}, follow me"). A walk of their own to the place left the members on foot
+    /// while the leader took a moongate or a gate, and they stood where the leader left them.
+    /// </summary>
+    public static PartyOrder TripOrder(Serial leader, DateTime now) => new(PartyOrderKind.Follow, leader, now);
 }
