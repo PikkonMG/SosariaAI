@@ -32,5 +32,6 @@ public class StepRefusalTests
 
         Assert.Equal("casting a spell", StepRefusals.Describe(StepRefusal.Casting));
         Assert.Equal("no step refused", StepRefusals.Describe(StepRefusal.None));
+        Assert.Equal("too tired to carry its load", StepRefusals.Describe(StepRefusal.Tired));
     }
 }

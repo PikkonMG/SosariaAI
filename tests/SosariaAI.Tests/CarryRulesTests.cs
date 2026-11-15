@@ -91,6 +91,14 @@ public class CarryRulesTests
     public void UnitsInRoom_TakeOnlyWhatFitsUnderTheLimit(int room, double unitWeight, int units, int expected) =>
         Assert.Equal(expected, CarryRules.UnitsInRoom(room, unitWeight, units));
 
+    [Theory]
+    [InlineData(0, 0, 5, false)]
+    [InlineData(1, 5, 5, true)]
+    [InlineData(1, 6, 5, false)]
+    [InlineData(30, 1, 6, true)]
+    public void TooTiredToStep_OnlyAnOverloadedStepThatLeavesNoStamina(int overweight, int stamina, int stepStamina, bool expected) =>
+        Assert.Equal(expected, CarryRules.TooTiredToStep(overweight, stamina, stepStamina));
+
     [Fact]
     public void HeaviestFirst_PutsOreBeforeLogsBeforeIngots()
     {

@@ -168,8 +168,9 @@ public static class BankTeller
     }
 
     /// <summary>
-    /// Says "withdraw N" for the round amount that refills walking money. The banker moves the
-    /// gold. Returns the gold that reached the pack.
+    /// Says "withdraw N" for the round amount that refills walking money, never more coins
+    /// than the body still carries (<see cref="CarryLoad.UnitsItCarries(Mobile, double, int)"/>).
+    /// The banker moves the gold. Returns the gold that reached the pack.
     /// </summary>
     public static int WithdrawShortfall(SosariaCharacter person)
     {
@@ -181,10 +182,11 @@ public static class BankTeller
         }
 
         var before = pack.GetAmount(typeof(Gold));
+        var ceiling = BankTellerRules.WithdrawCeiling(Core.ML);
         var amount = BankTellerRules.WithdrawAmount(
             before,
             Banker.GetBalance(person),
-            BankTellerRules.WithdrawCeiling(Core.ML),
+            CarryLoad.UnitsItCarries(person, CarryLoad.CoinWeight, ceiling),
             FundOf(person)
         );
 

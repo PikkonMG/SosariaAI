@@ -54,6 +54,15 @@ public static class CarryRules
         return Math.Min(amount, (int)Math.Ceiling(surplusStones / unitWeight));
     }
 
+    /// <summary>
+    /// True when an overloaded step would be refused: the engine takes the step's stamina
+    /// first and blocks the step that leaves none. Elspeth stood at 390 of 379 stones for
+    /// eight hours: each point of stamina that came back went on a step the engine refused,
+    /// so it never had enough for one that went through.
+    /// </summary>
+    public static bool TooTiredToStep(int overweightStones, int stamina, int stepStamina) =>
+        overweightStones > 0 && stamina <= stepStamina;
+
     /// <summary>Orders stacks heaviest piece first, so the fewest pieces go.</summary>
     public static int HeaviestFirst(double unitWeightA, double unitWeightB) => unitWeightB.CompareTo(unitWeightA);
 }

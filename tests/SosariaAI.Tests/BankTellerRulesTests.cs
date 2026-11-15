@@ -66,6 +66,13 @@ public class BankTellerRulesTests
         );
 
     [Fact]
+    public void WithdrawAmount_NoMoreCoinsThanTheBodyCarries()
+    {
+        Assert.Equal(200, BankTellerRules.WithdrawAmount(0, RichBalance, 250, BankTellerRules.NoFund));
+        Assert.Equal(0, BankTellerRules.WithdrawAmount(0, RichBalance, BankTellerRules.MinTransaction - 1, BankTellerRules.NoFund));
+    }
+
+    [Fact]
     public void WithdrawCeiling_FollowsTheEra()
     {
         Assert.Equal(BankTellerRules.ClassicWithdrawCeiling, BankTellerRules.WithdrawCeiling(mondainsLegacy: false));

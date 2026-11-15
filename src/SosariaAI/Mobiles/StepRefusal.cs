@@ -14,6 +14,7 @@ public enum StepRefusal
     Paralyzed,
     Casting,
     GuardLine,
+    Tired,
     Blocked
 }
 
@@ -43,6 +44,7 @@ public static class StepRefusals
             StepRefusal.Paralyzed => "paralyzed",
             StepRefusal.Casting => "casting a spell",
             StepRefusal.GuardLine => "held at the guard line",
+            StepRefusal.Tired => "too tired to carry its load",
             _ => "the step was blocked"
         };
 }

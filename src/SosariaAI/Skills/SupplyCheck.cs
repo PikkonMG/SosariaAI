@@ -230,7 +230,7 @@ public static class SupplyCheck
 
     /// <summary>
     /// Moves supplies out of the bank box into the pack up to each target, as a player drags
-    /// its reserve out of the box. Returns the units moved.
+    /// its reserve out of the box, never more than the body still carries. Returns the units moved.
     /// </summary>
     public static int TakeFromBank(SosariaCharacter character) =>
         MoveFromBank(character, SupplyRules.Shortfalls(ProfileOf(character)), move: true);
@@ -280,18 +280,42 @@ public static class SupplyCheck
         for (var l = 0; l < lines.Count; l++)
         {
             var (type, amount) = lines[l];
-            var left = Math.Min(amount, bank.GetAmount(type));
-            total += left;
-
-            while (move && left > 0 && bank.FindItemByType(type) is { } stack)
-            {
-                var take = Math.Min(left, stack.Amount);
-                MoveUnits(stack, take, pack);
-                left -= take;
-            }
+            var wanted = Math.Min(amount, bank.GetAmount(type));
+            total += move ? MoveUnitsThatFit(bank, pack, type, wanted) : wanted;
         }
 
         return total;
+    }
+
+    /// <summary>
+    /// Moves up to <paramref name="wanted"/> units of <paramref name="type"/> from the box into
+    /// the pack, no more than its wearer still carries (<see cref="CarryLoad.UnitsItCarries(Mobile, Item, int)"/>).
+    /// A reserve dragged out past the limit leaves its taker unable to walk from the counter.
+    /// Returns the units moved.
+    /// </summary>
+    private static int MoveUnitsThatFit(Container bank, Container pack, Type type, int wanted)
+    {
+        var moved = 0;
+
+        while (moved < wanted && bank.FindItemByType(type) is { } stack)
+        {
+            var take = Math.Min(wanted - moved, stack.Amount);
+
+            if (pack.Parent is Mobile wearer)
+            {
+                take = CarryLoad.UnitsItCarries(wearer, stack, take);
+            }
+
+            if (take <= 0)
+            {
+                break;
+            }
+
+            MoveUnits(stack, take, pack);
+            moved += take;
+        }
+
+        return moved;
     }
 
     /// <summary>Full sets of the travel reagents in the pack: one Recall or Mark each.</summary>

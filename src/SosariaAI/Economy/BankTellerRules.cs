@@ -131,8 +131,9 @@ public static class BankTellerRules
 
     /// <summary>
     /// The round amount to draw to refill walking money: never more than the account holds
-    /// above the rebuy <paramref name="fund"/> or the banker allows at once, and 0 when the
-    /// pack already carries enough.
+    /// above the rebuy <paramref name="fund"/> or the <paramref name="ceiling"/> (what the
+    /// banker allows at once and the body still carries), and 0 when the pack already carries
+    /// enough.
     /// </summary>
     public static int WithdrawAmount(int packGold, int balance, int ceiling, int fund)
     {

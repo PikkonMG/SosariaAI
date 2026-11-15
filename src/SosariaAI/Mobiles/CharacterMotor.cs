@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Server;
+using Server.Misc;
 using SosariaAI.Behaviour;
 using SosariaAI.Combat;
 using SosariaAI.Configuration;
@@ -88,8 +89,12 @@ public sealed class CharacterMotor
     /// <summary>A runner whose run the engine refused walks until this tick (<see cref="RunRules.TiredRunRestMs"/>).</summary>
     private long _walksUntil;
 
-    /// <summary>True when this step is a run: the pace is a run and the mount is not resting (<see cref="RunRules.RunsNow"/>).</summary>
-    private bool RunsNow => RunRules.RunsNow(Running, Core.TickCount, _walksUntil);
+    /// <summary>
+    /// True when this step is a run: the pace is a run, the mount is not resting
+    /// (<see cref="RunRules.RunsNow"/>) and the load is not past the limit. An overloaded run
+    /// costs twice a walk's stamina.
+    /// </summary>
+    private bool RunsNow => RunRules.RunsNow(Running && !StaminaSystem.IsOverloaded(_character), Core.TickCount, _walksUntil);
 
     public long NextMoveAt => _nextMoveAt;
 
@@ -135,6 +140,13 @@ public sealed class CharacterMotor
             HeldAtGuardLine = true;
             LastRefusal = StepRefusal.GuardLine;
             return MoveResult.Blocked;
+        }
+
+        // A step the load would leave without stamina is refused and still spends it: wait for it to come back.
+        if (CarryLoad.TooTiredToStep(_character))
+        {
+            LastRefusal = StepRefusal.Tired;
+            return MoveResult.BadState;
         }
 
         // Mobile.Move only turns a mobile that faces elsewhere. Face first, then step.

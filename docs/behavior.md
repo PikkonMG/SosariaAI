@@ -269,13 +269,23 @@ and blocks the step when stamina runs out. A lumberjack, miner, or fisher stops
 at its fill share of that limit, or when one more swing would pass it. A
 gatherer that already carries a full load does not start a harvest: it sells
 or banks first. A pack beast's load comes back into the pack only up to nine
-tenths of the limit. A shop buy or a deal with a gatherer takes no more than
-the body carries under its limit. A person who is overloaded anyway puts the
-haul (harvest and craft stock such as hides, leather and boards) on its pack
-beast, then into the bank box at a banker, and drops the rest on the ground,
-heaviest pieces first, until it can walk. When the haul is not enough, its
-spare gear goes the same way. It keeps gold, bags, books, runes, reagents,
-bandages, potions, scrolls, food, tools, and pieces held for a buyer.
+tenths of the limit. A shop buy, a deal with a gatherer, a withdraw at the
+bank, and supplies taken out of the bank box take no more than the body carries
+under its limit. A person who is overloaded anyway sheds weight in a fixed
+order until it can walk: the haul (harvest and craft stock such as hides,
+leather and boards), then its spare gear, then its supplies (reagents,
+bandages, potions, scrolls and food) and its gold, only as much as it needs.
+The haul goes onto its pack beast first. Anything still too heavy goes into the
+bank box at a banker, or onto the ground away from one, heaviest pieces first.
+At a banker the gold goes in before the supplies, because the box keeps it.
+Away from a banker the supplies go first, because gold left on the ground is
+lost. Bags, books, runes, tools and pieces held for a buyer always stay.
+
+An overloaded person walks instead of running, and it steps only when it has
+the stamina for that step. The engine charges stamina for a refused step as
+well, so a person that tried every step at once spent each point as it came
+back and never had enough for a step that went through. While it waits, its
+stalled walk line says "too tired to carry its load".
 
 A harvest works eight minutes from its arrival at the patch, not from the start
 of the walk. A whole trip, walk and work, ends after 20 minutes. A copy whose
