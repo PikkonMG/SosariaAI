@@ -1111,6 +1111,11 @@ one walk leg. Before this rule, nine wild nodes by the Trinsic passage landing
 grew from the landing and the pad beside it, and a walker who came up out of
 the passage was sent straight back down.
 
+A trip to a spot plans to a node near it whose last leg reaches the spot on
+foot. It falls back to the plain nearest node only when no node near the spot
+does. In a walled yard north of the Yew bank, the nearest node stood outside
+the north wall, and the yard opens only to the south.
+
 A graph built before these rules needs one nav rebuild (`nav.rebuildOnBoot` or
 `[SosariaRebuildNav`).
 

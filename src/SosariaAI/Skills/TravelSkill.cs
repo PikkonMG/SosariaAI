@@ -722,7 +722,8 @@ public sealed class TravelSkill : Skill
 
     /// <summary>
     /// The graph node the trip plans to: the named destination's bound node, or the node
-    /// that serves a point goal. Null when no node lies near the goal.
+    /// that serves a point goal, one whose last leg walks to the goal on tiles first. Null
+    /// when no node lies near the goal.
     /// </summary>
     private string DestinationNode(NavGraph graph, DestinationCatalog catalog)
     {
@@ -732,9 +733,16 @@ public sealed class TravelSkill : Skill
             return !string.IsNullOrWhiteSpace(dest?.Node) ? dest.Node : _destination;
         }
 
-        return TileGoal() == Point3D.Zero
+        var goal = TileGoal();
+
+        return goal == Point3D.Zero
             ? null
-            : Traveler.PreferredGoal(graph, _character.Location, TileGoal())?.Name;
+            : Traveler.PreferredGoal(
+                graph,
+                _character.Location,
+                goal,
+                node => TileRoute.Find(node.Location, goal, RouteWalker(), MapIndoor, _range).Count > 0
+            )?.Name;
     }
 
     /// <summary>

@@ -236,7 +236,18 @@ public static class Traveler
         return lapsed.Count;
     }
 
-    public static NavNode PreferredGoal(NavGraph graph, Point3D from, Point3D goal)
+    public static NavNode PreferredGoal(NavGraph graph, Point3D from, Point3D goal) => PreferredGoal(graph, from, goal, null);
+
+    /// <summary>
+    /// The node a trip to <paramref name="goal"/> plans to: the nearest within a leg that shares
+    /// a piece with the walker's start, one in the main piece first. With
+    /// <paramref name="walksToGoal"/>, a node whose last leg walks to the goal comes first, and
+    /// one whose last leg does not is taken only when none does. The nearest node to a spot in a
+    /// walled yard north of the Yew bank stood outside the north wall, and the yard opens to the
+    /// south: two walkers stalled 32 times at that wall, and none ever reached the spot.
+    /// </summary>
+    /// <param name="walksToGoal">True when the last leg from a node reaches the goal, or null to take the nearest.</param>
+    public static NavNode PreferredGoal(NavGraph graph, Point3D from, Point3D goal, Func<NavNode, bool> walksToGoal)
     {
         if (graph == null)
         {
@@ -246,7 +257,9 @@ public static class Traveler
         var goals = WithinOneLeg(graph.FindNearest(goal, StartCandidates), goal);
         var starts = WithinOneLeg(graph.FindNearest(from, StartCandidates), from);
         var main = graph.LargestComponent();
-        NavNode preferred = null;
+        NavNode walking = null;
+        NavNode inMain = null;
+        NavNode any = null;
 
         for (var i = 0; i < goals.Count; i++)
         {
@@ -257,15 +270,23 @@ public static class Traveler
                 continue;
             }
 
-            if (graph.ComponentOf(candidate.Name) == main)
+            var isMain = graph.ComponentOf(candidate.Name) == main;
+
+            if (walksToGoal == null || walksToGoal(candidate))
             {
-                return candidate;
+                if (isMain)
+                {
+                    return candidate;
+                }
+
+                walking ??= candidate;
             }
 
-            preferred ??= candidate;
+            inMain ??= isMain ? candidate : null;
+            any ??= candidate;
         }
 
-        return preferred;
+        return walking ?? inMain ?? any;
     }
 
     // The single nearest node can sit in a scrap of the graph: at the Britain bank tile it is

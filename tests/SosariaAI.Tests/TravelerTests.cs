@@ -142,6 +142,26 @@ public class TravelerTests
     }
 
     [Fact]
+    public void PreferredGoal_ANodeWhoseLastLegWalks_BeatsANearerOneBehindAWall()
+    {
+        // The Yew bank yard: the node outside its north wall stands nearer the spot than the
+        // node at the bank south of its open side.
+        var goal = new Point3D(NavLimits.MaxLegDistance * 2, 0, 0);
+        var graph = new NavGraph(
+            FacetNames.Felucca,
+            [
+                Node("start", 1, 0, 0, "behind-wall"),
+                Node("behind-wall", goal.X - 2, 0, 0, "open-side"),
+                Node("open-side", goal.X + 5, 0, 0)
+            ]
+        );
+
+        Assert.Equal("behind-wall", Traveler.PreferredGoal(graph, Point3D.Zero, goal)?.Name);
+        Assert.Equal("open-side", Traveler.PreferredGoal(graph, Point3D.Zero, goal, node => node.Name == "open-side")?.Name);
+        Assert.Equal("behind-wall", Traveler.PreferredGoal(graph, Point3D.Zero, goal, static _ => false)?.Name);
+    }
+
+    [Fact]
     public void PreferredGoal_GoalInAnotherPiece_IsRefused()
     {
         var graph = new NavGraph(
