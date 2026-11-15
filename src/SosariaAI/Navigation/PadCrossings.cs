@@ -60,7 +60,7 @@ public static class PadCrossings
                 continue;
             }
 
-            if (Landing(node) != null)
+            if (NavGates.IsTeleporterPad(node))
             {
                 pads.TryAdd((node.X, node.Y), node);
             }
@@ -156,23 +156,9 @@ public static class PadCrossings
 
     /// <summary>True when <paramref name="end"/> is a pad that lands where <paramref name="pad"/> does.</summary>
     private static bool SameRow(NavNode pad, NavNode end, IReadOnlyDictionary<string, NavNode> byName) =>
-        Landing(end) is { } endLanding && Landing(pad) is { } padLanding &&
+        NavGates.TeleporterLanding(end) is { } endLanding && NavGates.TeleporterLanding(pad) is { } padLanding &&
         byName.TryGetValue(endLanding, out var endAt) && byName.TryGetValue(padLanding, out var padAt) &&
         NavMetric.Chebyshev(endAt.Location, padAt.Location) <= GatePad.LandingSlackTiles;
-
-    /// <summary>The node the first teleporter gate of a node lands on, or null for a node that is no pad.</summary>
-    private static string Landing(NavNode node)
-    {
-        foreach (var gate in node.Gates ?? [])
-        {
-            if (gate?.To != null && gate.ParsedKind == NavGateKind.Teleporter)
-            {
-                return gate.To;
-            }
-        }
-
-        return null;
-    }
 
     /// <summary>
     /// The nodes a walk from <paramref name="node"/> reaches without stepping onto a pad, when

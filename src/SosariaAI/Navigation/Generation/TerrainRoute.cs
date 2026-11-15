@@ -145,7 +145,13 @@ public static class TerrainRoute
     /// leg and no way back. Every outdoor node in the joined ground walks out at once; each
     /// reached tile further than <see cref="WildCoverReach"/> from every node, furthest
     /// first, gets a node and a road back along the walk. One road out to the far edge of a
-    /// valley covers the tiles it passes on the way. Returns how many roads were laid.
+    /// valley covers the tiles it passes on the way. A road grows only from ground a walker
+    /// walks on from: never from a teleporter pad, which carries off whoever steps onto it, and
+    /// from a node off the main ground only when no node of the main ground stands within a
+    /// road leg, as on an island a gate lands on. Nine wild nodes by the Trinsic passage
+    /// landing at (1630,3320) grew from the landing and the pad beside it, and walked to the
+    /// rest of the world only over the pad, so a walker up out of the passage was sent
+    /// straight back down. Returns how many roads were laid.
     /// </summary>
     /// <param name="walker">How the walker stands and steps; <see cref="Standable.Walker"/> on a live map.</param>
     /// <param name="keep">Where a road may run, such as <see cref="WalkLine.Outdoors"/>, or null for anywhere the walker steps.</param>
@@ -157,7 +163,7 @@ public static class TerrainRoute
         }
 
         var componentOf = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var largest = LargestGroundComponent(nodes, componentOf);
+        var largest = LargestPiece(nodes, componentOf, WalksPast);
 
         if (largest < 0)
         {
@@ -165,13 +171,16 @@ public static class TerrainRoute
         }
 
         var reached = GateReach(nodes, componentOf, largest);
+        var main = IndexSources(nodes.FindAll(node => InPiece(node, componentOf, largest)));
         var sources = new List<NavNode>();
 
         for (var i = 0; i < nodes.Count; i++)
         {
             var node = nodes[i];
 
-            if (!string.IsNullOrWhiteSpace(node.Name) && !node.Indoor && reached.Contains(node.Name))
+            if (!string.IsNullOrWhiteSpace(node.Name) && !node.Indoor && reached.Contains(node.Name) &&
+                !NavGates.IsTeleporterPad(node) &&
+                (InPiece(node, componentOf, largest) || NearestSource(node.Location, main, RoadSpacing) == null))
             {
                 sources.Add(node);
             }
@@ -1053,12 +1062,20 @@ public static class TerrainRoute
     private static int LargestGroundComponent(
         List<NavNode> nodes,
         Dictionary<string, int> componentOf
+    ) =>
+        LargestPiece(nodes, componentOf, NotAMoongate);
+
+    /// <summary>The number of the largest piece when <paramref name="joins"/> says which links join, or -1 with none.</summary>
+    private static int LargestPiece(
+        List<NavNode> nodes,
+        Dictionary<string, int> componentOf,
+        Func<NavNode, NavNode, bool> joins
     )
     {
         var best = -1;
         var bestSize = 0;
 
-        foreach (var (id, size) in GroundPieces(nodes, componentOf, NotAMoongate))
+        foreach (var (id, size) in GroundPieces(nodes, componentOf, joins))
         {
             if (size > bestSize)
             {
@@ -1076,6 +1093,16 @@ public static class TerrainRoute
     /// </summary>
     private static bool NotAMoongate(NavNode node, NavNode other) =>
         NavGates.KindBetween(node, other.Name) != NavGateKind.Moongate;
+
+    /// <summary>
+    /// A link a walker walks on past both ends: no moongate, and neither end a teleporter pad,
+    /// since a walk that steps onto a pad goes where the pad sends it.
+    /// </summary>
+    private static bool WalksPast(NavNode node, NavNode other) =>
+        NotAMoongate(node, other) && !NavGates.IsTeleporterPad(node) && !NavGates.IsTeleporterPad(other);
+
+    private static bool InPiece(NavNode node, Dictionary<string, int> componentOf, int piece) =>
+        !string.IsNullOrWhiteSpace(node.Name) && componentOf.TryGetValue(node.Name, out var at) && at == piece;
 
     /// <summary>Only a walking link joins two nodes: no gate of any kind leads between them.</summary>
     private static bool WalksBetween(NavNode node, NavNode other) =>

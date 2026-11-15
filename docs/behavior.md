@@ -1104,7 +1104,12 @@ nearest node stood 41 to 55 tiles off, and the walk out ran about 300 tiles. As
 the last step of the build, the main piece walks out over all the ground it
 reaches. Each reached tile more than 16 tiles from every node, the furthest
 first, gets a `wild` node and a road back along that walk. Every road edge walks
-both ways.
+both ways. A wild road never grows from a teleporter pad, because the pad
+carries off anyone who steps on it. A node off the main piece, such as a gate
+landing, starts a wild road only when no node of the main piece stands within
+one walk leg. Before this rule, nine wild nodes by the Trinsic passage landing
+grew from the landing and the pad beside it, and a walker who came up out of
+the passage was sent straight back down.
 
 A graph built before these rules needs one nav rebuild (`nav.rebuildOnBoot` or
 `[SosariaRebuildNav`).

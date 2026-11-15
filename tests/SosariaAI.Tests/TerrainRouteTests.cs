@@ -569,6 +569,58 @@ public class TerrainRouteTests
     }
 
     [Fact]
+    public void CoverWild_GrowsNoRoadFromAPadOrTheLandingBesideIt_SoEveryRoadWalksToTown()
+    {
+        // As at the Trinsic passage: a pad beside the street sends walkers below, and the pad
+        // below sets them down on a landing beside the first pad.
+        var nodes = TownStreet();
+        var street = nodes[1];
+        var pad = Node("pad", StreetX + 2, 2);
+        var landing = Node("landing", StreetX + 4, 2);
+        var below = Node("below", IslandMin, IslandMin);
+        GraphConnect.LinkForRoad(street, pad);
+        GraphConnect.LinkForRoad(pad, landing);
+        NavGates.Add(pad, below, NavGateKind.Teleporter);
+        NavGates.Add(below, landing, NavGateKind.Teleporter);
+        nodes.AddRange([pad, landing, below]);
+
+        Assert.True(TerrainRoute.CoverWild(nodes, TestWalkers.Ground(ValleyGround, null), ValleyGround) > 0);
+
+        var walked = WalkedWithoutPads(nodes, "town");
+        var wild = nodes.Where(node => node.Name.StartsWith(TerrainRoute.WildNamePrefix, StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(wild);
+        Assert.All(wild, node => Assert.Contains(node.Name, walked));
+        Assert.DoesNotContain(pad.Connects, name => name.StartsWith(TerrainRoute.WildNamePrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(landing.Connects, name => name.StartsWith(TerrainRoute.WildNamePrefix, StringComparison.Ordinal));
+    }
+
+    /// <summary>The names a walk from <paramref name="start"/> reaches over walking links, never stepping onto a pad.</summary>
+    private static HashSet<string> WalkedWithoutPads(List<NavNode> nodes, string start)
+    {
+        var byName = nodes.ToDictionary(node => node.Name);
+        var walked = new HashSet<string> { start };
+        var open = new Stack<NavNode>();
+        open.Push(byName[start]);
+
+        while (open.Count > 0)
+        {
+            var here = open.Pop();
+
+            foreach (var name in here.Connects)
+            {
+                var other = byName[name];
+
+                if (NavGates.KindEitherWay(here, other) == NavGateKind.None && !NavGates.IsTeleporterPad(other) && walked.Add(name))
+                {
+                    open.Push(other);
+                }
+            }
+        }
+
+        return walked;
+    }
+
+    [Fact]
     public void CoverWild_GroundNearNodes_LaysNothing()
     {
         Func<int, int, int, bool> nearGround = static (x, y, _) => x >= 0 && x <= NearGroundEastX && y >= 0 && y <= ValleyWidth;

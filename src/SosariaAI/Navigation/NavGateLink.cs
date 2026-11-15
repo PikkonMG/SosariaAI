@@ -96,6 +96,23 @@ public static class NavGates
         return kind != NavGateKind.None ? kind : KindBetween(b, a.Name);
     }
 
+    /// <summary>The node the first teleporter gate of a node lands on, or null for a node that is no pad.</summary>
+    public static string TeleporterLanding(NavNode node)
+    {
+        foreach (var gate in node?.Gates ?? [])
+        {
+            if (gate?.To != null && gate.ParsedKind == NavGateKind.Teleporter)
+            {
+                return gate.To;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>True when a teleporter leaves from the node: whoever steps onto it is carried off.</summary>
+    public static bool IsTeleporterPad(NavNode node) => TeleporterLanding(node) != null;
+
     private static bool Joinable(NavNode from, NavNode to) =>
         from != null && to != null && !ReferenceEquals(from, to) &&
         !string.IsNullOrWhiteSpace(from.Name) && !string.IsNullOrWhiteSpace(to.Name) &&
