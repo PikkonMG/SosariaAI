@@ -90,6 +90,7 @@ public static class SkillFactory
             SkillKinds.Smith => new SmithSkill(),
             SkillKinds.PlayerVendor => new PlayerVendorSkill(),
             SkillKinds.Boat => new BoatSkill(),
+            SkillKinds.SosSail => new SosSailSkill(),
             SkillKinds.Mark => new MarkSkill(),
             SkillKinds.Heal => new HealSkill(),
             SkillKinds.Alchemy => new AlchemySkill(),

@@ -19,10 +19,6 @@ public sealed class BoatSkill : Skill
 {
     private const string WalkFailedWhy = "the walk to the boat failed";
     private const string BoatGoneWhy = "the boat is gone";
-    private const string NoPlankWhy = "the boat has no plank";
-    private const string NoKeyWhy = "no key in the pack opens the plank";
-    private const string PlankShutWhy = "the plank did not open";
-    private const string NotAboardWhy = "the plank did not take it aboard";
 
     private static readonly ILogger logger = SosariaLog.For(typeof(BoatSkill));
 
@@ -43,7 +39,7 @@ public sealed class BoatSkill : Skill
         {
             _reuse = true;
             var plank = BoatRules.NearerPlank(owned, character.Location);
-            return plank != null ? StartWalk(plank.Location, BoatRules.PlankUseRange) : CannotStart(NoPlankWhy);
+            return plank != null ? StartWalk(plank.Location, BoatRules.PlankUseRange) : CannotStart(BoatRules.NoPlankWhy);
         }
 
         if (BankTeller.CoinsHeld(character) < AmbitionRules.DefaultBoatGold)
@@ -107,53 +103,16 @@ public sealed class BoatSkill : Skill
             return Fail(BoatGoneWhy);
         }
 
-        var plank = BoatRules.NearerPlank(boat, _character.Location);
+        var why = BoatRules.Board(_character, boat);
 
-        if (plank == null)
+        if (why != null)
         {
-            return Fail(NoPlankWhy);
-        }
-
-        if (plank.Locked && !Unlock(plank))
-        {
-            return Fail(NoKeyWhy);
-        }
-
-        if (!plank.IsOpen)
-        {
-            _character.Use(plank);
-        }
-
-        if (!plank.IsOpen)
-        {
-            return Fail(PlankShutWhy);
-        }
-
-        _character.Use(plank);
-
-        if (!boat.Contains(_character))
-        {
-            return Fail(NotAboardWhy);
+            return Fail(why);
         }
 
         boat.RaiseAnchor(false);
         boat.StartMove(boat.Facing, fast: false);
         return SkillStatus.Done;
-    }
-
-    // The ship key the deed gave goes on the plank the way a player aims a key: use it, then target the plank.
-    private bool Unlock(Plank plank)
-    {
-        var key = _character.Backpack?.FindItemByType<Key>(true, held => held.KeyValue == plank.KeyValue);
-
-        if (key == null)
-        {
-            return false;
-        }
-
-        _character.Use(key);
-        _character.Target?.Invoke(_character, plank);
-        return !plank.Locked;
     }
 
     private SkillStatus Place()

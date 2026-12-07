@@ -2137,6 +2137,7 @@ public partial class SosariaCharacter : PlayerMobile
             Gold = gold,
             HasHouse = HouseOwned(),
             HasBoat = BoatOwned(),
+            HasSos = pack?.FindItemByType<SOS>() != null,
             HasVendor = VendorOwned(),
             VendorErrand = PlayerVendorRules.HasErrand(this),
             CanBuyHouse = CanBuyHouse(gold),

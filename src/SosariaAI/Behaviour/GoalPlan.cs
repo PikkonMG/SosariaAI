@@ -348,7 +348,9 @@ public static class GoalPlanRules
             BoatPurpose,
             [
                 Step(SkillKinds.Boat, "own or reuse a boat"),
-                Step(SkillKinds.Fish, "fish from the water")
+                Step(SkillKinds.Fish, "fish from the water"),
+                Step(SkillKinds.SosSail, "sail to the SOS"),
+                Step(SkillKinds.Fish, "raise the wreck chest")
             ]
         ),
         [MageCast] = Fitted(
@@ -846,6 +848,7 @@ public static class GoalPlanRules
             SkillKinds.BuyMount when !situation.CanBuyMount => true,
             SkillKinds.Follow when situation.KeepsAwayFromParty => true,
             SkillKinds.BankCrowd when !situation.BankCrowdOpen => true,
+            SkillKinds.SosSail when !situation.HasSos => true,
             _ => false
         };
     }

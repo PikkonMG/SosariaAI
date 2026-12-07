@@ -4,6 +4,7 @@ using Server.Items;
 using Server.Logging;
 using Server.Multis;
 using SosariaAI.Logging;
+using SosariaAI.Mobiles;
 using SosariaAI.Navigation;
 
 namespace SosariaAI.Skills;
@@ -48,6 +49,8 @@ public static class BoatRules
     /// <summary>How far from a plank its user may stand (Plank.OnDoubleClick).</summary>
     public const int PlankUseRange = 8;
 
+    public const string NoPlankWhy = "the boat has no plank";
+
     public static bool IsWaterLand(int landId) =>
         landId is >= WaterLandMin and <= WaterLandMax or >= WaterLandAltMin and <= WaterLandAltMax;
 
@@ -78,6 +81,87 @@ public static class BoatRules
         }
 
         return NavMetric.Chebyshev(from, starboard.Location) < NavMetric.Chebyshev(from, port.Location) ? starboard : port;
+    }
+
+    /// <summary>
+    /// Boards <paramref name="boat"/> the way a player does: unlock the nearer plank with the
+    /// ship key, use it once to open it and once more to step onto it. Returns null on success,
+    /// else the reason.
+    /// </summary>
+    public static string Board(SosariaCharacter character, BaseBoat boat)
+    {
+        var plank = NearerPlank(boat, character.Location);
+
+        if (plank == null)
+        {
+            return NoPlankWhy;
+        }
+
+        if (plank.Locked && !UnlockPlank(character, plank))
+        {
+            return "no key in the pack opens the plank";
+        }
+
+        if (!plank.IsOpen)
+        {
+            character.Use(plank);
+        }
+
+        if (!plank.IsOpen)
+        {
+            return "the plank did not open";
+        }
+
+        character.Use(plank);
+
+        if (!boat.Contains(character))
+        {
+            return "the plank did not take it aboard";
+        }
+
+        return null;
+    }
+
+    // The ship key the deed gave goes on the plank the way a player aims a key: use it, then target the plank.
+    private static bool UnlockPlank(SosariaCharacter character, Plank plank)
+    {
+        var key = character.Backpack?.FindItemByType<Key>(true, held => held.KeyValue == plank.KeyValue);
+
+        if (key == null)
+        {
+            return false;
+        }
+
+        character.Use(key);
+        character.Target?.Invoke(character, plank);
+        return !plank.Locked;
+    }
+
+    /// <summary>
+    /// The boat-relative direction <see cref="BaseBoat.StartMove"/> wants. The engine turns it
+    /// into the world direction with <c>(facing + relative) &amp; 7</c>, so this turns the world
+    /// direction back with <c>(world - facing) &amp; 7</c>.
+    /// </summary>
+    public static Direction RelativeDirection(Direction facing, Point3D from, Point3D to) =>
+        (Direction)(((int)Utility.GetDirection(from, to) - (int)facing) & (int)Direction.Mask);
+
+    public static Direction RelativeDirection(BaseBoat boat, Point3D target) =>
+        RelativeDirection(boat.Facing, boat.Location, target);
+
+    /// <summary>
+    /// The next order for a boat sailing toward a target. The engine stops a moving boat by
+    /// itself only when its way is blocked (BaseBoat.StopBoat), so a boat that has stopped
+    /// after a move order is blocked. A boat that already moves the wanted way keeps going, so
+    /// the tiller man does not answer a new order on every tick.
+    /// </summary>
+    public static BoatSailOrder NextSailOrder(bool ordered, bool moving, Direction heading, Direction wanted)
+    {
+        if (ordered && !moving)
+        {
+            return BoatSailOrder.Blocked;
+        }
+
+        return moving && heading == wanted ? BoatSailOrder.Keep : BoatSailOrder.Steer;
     }
 
     public static bool IsWaterStatic(int itemId) =>

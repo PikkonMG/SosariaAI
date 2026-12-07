@@ -901,4 +901,57 @@ public class GoalPlanTests
 
         return kinds;
     }
+
+    [Fact]
+    public void NoSos_SkipsTheSailStep()
+    {
+        var skills = new[] { SkillKinds.Boat, SkillKinds.Fish, SkillKinds.SosSail };
+        var goal = new Goal(GoalKind.Work, GoalRules.NoTarget);
+        var situation = HealthyWork() with { HasBoat = true, HasSos = false };
+        var plan = GoalPlanRules.ContinueOrStart(null, goal, situation, skills, FirstSeed);
+
+        plan = GoalPlanRules.AfterOutcome(plan, SkillKinds.Boat, success: true);
+        plan = GoalPlanRules.ContinueOrStart(plan, goal, situation, skills, FirstSeed);
+        plan = GoalPlanRules.AfterOutcome(plan, SkillKinds.Fish, success: true);
+        plan = GoalPlanRules.ContinueOrStart(plan, goal, situation, skills, FirstSeed);
+
+        Assert.NotEqual(SkillKinds.SosSail, plan.CurrentSkill);
+        Assert.Equal(SkillKinds.Fish, plan.CurrentSkill);
+    }
+
+    [Fact]
+    public void HasSos_KeepsTheSailStep()
+    {
+        var skills = new[] { SkillKinds.Boat, SkillKinds.Fish, SkillKinds.SosSail };
+        var goal = new Goal(GoalKind.Work, GoalRules.NoTarget);
+        var situation = HealthyWork() with { HasBoat = true, HasSos = true };
+        var plan = GoalPlanRules.ContinueOrStart(null, goal, situation, skills, FirstSeed);
+
+        plan = GoalPlanRules.AfterOutcome(plan, SkillKinds.Boat, success: true);
+        plan = GoalPlanRules.ContinueOrStart(plan, goal, situation, skills, FirstSeed);
+        plan = GoalPlanRules.AfterOutcome(plan, SkillKinds.Fish, success: true);
+        plan = GoalPlanRules.ContinueOrStart(plan, goal, situation, skills, FirstSeed);
+
+        Assert.Equal(SkillKinds.SosSail, plan.CurrentSkill);
+    }
+
+    [Fact]
+    public void BoatOwn_SailsThenFishesForTheChest()
+    {
+        var skills = new[] { SkillKinds.Boat, SkillKinds.Fish };
+        var plan = GoalPlanRules.ContinueOrStart(
+            current: null,
+            new Goal(GoalKind.Work, GoalRules.NoTarget),
+            HealthyWork() with { HasBoat = true, HasSos = true },
+            skills,
+            FirstSeed
+        );
+
+        var kinds = SkillKindsOf(plan);
+        Assert.Equal(GoalPlanRules.BoatOwn, plan.Id);
+        Assert.Equal(
+            [SkillKinds.Boat, SkillKinds.Fish, SkillKinds.SosSail, SkillKinds.Fish],
+            kinds
+        );
+    }
 }

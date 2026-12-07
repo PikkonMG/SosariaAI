@@ -115,6 +115,9 @@ public sealed record Situation
 
     public bool HasBoat { get; init; }
 
+    /// <summary>The pack holds a waterstained SOS, so a boat owner may sail to the wreck.</summary>
+    public bool HasSos { get; init; }
+
     public bool HasVendor { get; init; }
 
     /// <summary>The vendor it owns has pack goods to put up or takings to collect (see <see cref="Skills.PlayerVendorRules.HasErrand"/>).</summary>

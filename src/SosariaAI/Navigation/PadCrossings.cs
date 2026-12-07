@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Server;
 using SosariaAI.Navigation.Generation;
 
 namespace SosariaAI.Navigation;
@@ -93,9 +94,13 @@ public static class PadCrossings
             for (var i = (links?.Count ?? 0) - 1; i >= 0; i--)
             {
                 if (!byName.TryGetValue(links[i], out var other) ||
-                    NavGates.KindEitherWay(node, other) != NavGateKind.None ||
-                    !checkedPairs.Add(GraphConnect.PairKey(node.Name, other.Name)) ||
-                    !Crosses(node, other, pads, byName))
+                    NavGates.KindEitherWay(node, other) != NavGateKind.None)
+                {
+                    continue;
+                }
+
+                if (!checkedPairs.Add(GraphConnect.PairKey(node.Name, other.Name)) ||
+                    !Crosses(node, other, pads, landings, byName))
                 {
                     continue;
                 }
@@ -116,8 +121,8 @@ public static class PadCrossings
             // No walk leaves a pad no gate lands on: whoever steps onto it is carried off.
             var padOnly = pads.ContainsKey((node.X, node.Y)) && !landings.Contains(node.Name);
 
-            if (!padOnly && relinkTried.Add(node.Name) && LandingPocket(node, pads, landings, byName) is { } pocket &&
-                Relink(node, pocket, nodes, pads, byName, walker, isIndoor))
+            if (!padOnly && relinkTried.Add(node.Name) && LandingPocket(node, pads, byName) is { } pocket &&
+                Relink(node, pocket, nodes, pads, landings, byName, walker, isIndoor))
             {
                 relinked++;
             }
@@ -127,13 +132,15 @@ public static class PadCrossings
     }
 
     /// <summary>
-    /// True when the straight walk between two nodes steps onto a pad between them that
-    /// carries the walker elsewhere than a pad at either end would.
+    /// True when the straight walk between two nodes steps onto a pad between its two ends
+    /// that carries the walker elsewhere. A pad at an end stays: a walker may step onto it to
+    /// take its gate, and <see cref="NavGraph.Travels"/> blocks a walk away from it.
     /// </summary>
     public static bool Crosses(
         NavNode a,
         NavNode b,
         IReadOnlyDictionary<(int X, int Y), NavNode> pads,
+        IReadOnlySet<string> landings,
         IReadOnlyDictionary<string, NavNode> byName
     )
     {
@@ -145,7 +152,7 @@ public static class PadCrossings
 
             if (pads.TryGetValue(tile, out var pad) &&
                 (GatePad.OnPadFloor(a.Location, pad.Location) || GatePad.OnPadFloor(b.Location, pad.Location)) &&
-                !SameRow(pad, a, byName) && !SameRow(pad, b, byName))
+                !SameRow(pad, b, byName))
             {
                 return true;
             }
@@ -154,21 +161,20 @@ public static class PadCrossings
         return false;
     }
 
-    /// <summary>True when <paramref name="end"/> is a pad that lands where <paramref name="pad"/> does.</summary>
     private static bool SameRow(NavNode pad, NavNode end, IReadOnlyDictionary<string, NavNode> byName) =>
         NavGates.TeleporterLanding(end) is { } endLanding && NavGates.TeleporterLanding(pad) is { } padLanding &&
         byName.TryGetValue(endLanding, out var endAt) && byName.TryGetValue(padLanding, out var padAt) &&
         NavMetric.Chebyshev(endAt.Location, padAt.Location) <= GatePad.LandingSlackTiles;
 
     /// <summary>
-    /// The nodes a walk from <paramref name="node"/> reaches without stepping onto a pad, when
-    /// every one of them is the node or a landing: the pocket it is stuck in. Null when the walk
-    /// gets past the landings to a node that is neither. Walking links only.
+    /// The nodes a walk from <paramref name="node"/> reaches without stepping onto a pad,
+    /// when no walk leaves that set: the pocket it is stuck in. A pad inside the set is no
+    /// exit, because it carries the walker away by its gate. Null when a walk from the set
+    /// reaches a node outside it. Walking links only.
     /// </summary>
     private static HashSet<string> LandingPocket(
         NavNode node,
         IReadOnlyDictionary<(int X, int Y), NavNode> pads,
-        IReadOnlySet<string> landings,
         IReadOnlyDictionary<string, NavNode> byName
     )
     {
@@ -182,18 +188,35 @@ public static class PadCrossings
 
             foreach (var name in here.Connects ?? [])
             {
-                if (!byName.TryGetValue(name, out var other) || NavGates.KindEitherWay(here, other) != NavGateKind.None ||
-                    pads.ContainsKey((other.X, other.Y)) || !pocket.Add(other.Name))
+                if (!byName.TryGetValue(name, out var other) ||
+                    NavGates.KindEitherWay(here, other) != NavGateKind.None ||
+                    pads.ContainsKey((other.X, other.Y)) ||
+                    !pocket.Add(other.Name))
                 {
                     continue;
                 }
 
-                if (!landings.Contains(other.Name))
+                open.Push(other);
+            }
+        }
+
+        foreach (var name in pocket)
+        {
+            var here = byName[name];
+
+            foreach (var otherName in here.Connects ?? [])
+            {
+                if (!byName.TryGetValue(otherName, out var other) ||
+                    NavGates.KindEitherWay(here, other) != NavGateKind.None ||
+                    pads.ContainsKey((other.X, other.Y)))
+                {
+                    continue;
+                }
+
+                if (!pocket.Contains(otherName))
                 {
                     return null;
                 }
-
-                open.Push(other);
             }
         }
 
@@ -211,6 +234,7 @@ public static class PadCrossings
         IReadOnlySet<string> pocket,
         List<NavNode> all,
         IReadOnlyDictionary<(int X, int Y), NavNode> pads,
+        IReadOnlySet<string> landings,
         Dictionary<string, NavNode> byName,
         TileWalker walker,
         Func<int, int, int, bool> isIndoor
@@ -235,7 +259,8 @@ public static class PadCrossings
         {
             var keep = WalkLine.OutdoorKeep(node.Indoor, other.Indoor, isIndoor);
 
-            if (WalksBothWays(walker, node, other, keep) && !Crosses(node, other, pads, byName))
+            if (WalksBothWays(walker, node, other, keep) &&
+                !Crosses(node, other, pads, landings, byName))
             {
                 GraphConnect.LinkForRoad(node, other);
                 return true;
@@ -244,7 +269,7 @@ public static class PadCrossings
 
         foreach (var (_, other) in candidates)
         {
-            if (StepOff(node, other, pads, byName, walker, isIndoor) is not { } step)
+            if (StepOff(node, other, pads, landings, byName, walker, isIndoor) is not { } step)
             {
                 continue;
             }
@@ -268,6 +293,7 @@ public static class PadCrossings
         NavNode node,
         NavNode other,
         IReadOnlyDictionary<(int X, int Y), NavNode> pads,
+        IReadOnlySet<string> landings,
         IReadOnlyDictionary<string, NavNode> byName,
         TileWalker walker,
         Func<int, int, int, bool> isIndoor
@@ -296,7 +322,7 @@ public static class PadCrossings
 
             if (WalksBothWays(walker, node, step, WalkLine.OutdoorKeep(node.Indoor, step.Indoor, isIndoor)) &&
                 WalksBothWays(walker, step, other, WalkLine.OutdoorKeep(step.Indoor, other.Indoor, isIndoor)) &&
-                !Crosses(step, other, pads, byName))
+                !Crosses(step, other, pads, landings, byName))
             {
                 return step;
             }

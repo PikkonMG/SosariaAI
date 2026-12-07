@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using SosariaAI.Navigation;
 using SosariaAI.Navigation.Generation;
@@ -95,7 +96,8 @@ public class PadCrossingsTests
         List<NavNode> nodes = [below, belowStreet, landing, padDown, road];
         var pads = new Dictionary<(int X, int Y), NavNode> { [(padDown.X, padDown.Y)] = padDown };
         var byName = new Dictionary<string, NavNode>();
-        Assert.True(PadCrossings.Crosses(landing, road, pads, byName));
+        var landings = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { landing.Name, below.Name };
+        Assert.True(PadCrossings.Crosses(landing, road, pads, landings, byName));
 
         var result = PadCrossings.Drop(nodes, TestWalkers.Flat, isIndoor: null);
 
@@ -103,7 +105,7 @@ public class PadCrossingsTests
         var step = Assert.Single(nodes, node => node.Name == landing.Name + PadCrossings.StepOffSuffix);
         Assert.Equal(1, NavMetric.Chebyshev(step.Location, landing.Location));
         Assert.NotEqual((padDown.X, padDown.Y), (step.X, step.Y));
-        Assert.False(PadCrossings.Crosses(step, road, pads, byName));
+        Assert.False(PadCrossings.Crosses(step, road, pads, landings, byName));
         var graph = new NavGraph("test", nodes);
         Assert.True(graph.Travels(landing.Name, step.Name));
         Assert.True(graph.Travels(step.Name, road.Name));
@@ -139,14 +141,14 @@ public class PadCrossingsTests
     }
 
     [Fact]
-    public void Graph_NoWalkLeavesAPadNoGateLandsOn()
+    public void Graph_AWalkOntoAPadNoGateLandsOn_TakesItsGateAndNoWalkLeaves()
     {
         var (pad, landing, west, south, below) = PassageTop();
 
         var graph = new NavGraph("test", [pad, landing, west, south, below]);
 
-        Assert.True(graph.Travels(landing.Name, pad.Name));
         Assert.True(graph.Travels(pad.Name, below.Name));
+        Assert.True(graph.Travels(landing.Name, pad.Name));
         Assert.False(graph.Travels(pad.Name, west.Name));
         Assert.False(graph.Travels(pad.Name, landing.Name));
     }
@@ -169,6 +171,39 @@ public class PadCrossingsTests
 
         Assert.True(graph.Travels(foot.Name, footStreet.Name));
         Assert.False(graph.Travels(head.Name, headStreet.Name));
+    }
+
+
+    [Fact]
+    public void Drop_AOneTileLinkOntoAPadOnlyNode_StaysForItsGate()
+    {
+        // A one-tile road link to a pad no gate lands on is the way to that pad's gate.
+        // Crosses leaves it, and Travels blocks the reverse walk off the pad.
+        var below = Node("below", FarTiles, FarTiles);
+        var padOnly = Node("pad-only", PadX, 0);
+        var road = Node("road", PadX + 1, 0);
+        NavGates.AddOneWay(padOnly, below, NavGateKind.Teleporter);
+        GraphConnect.LinkForRoad(road, padOnly);
+        List<NavNode> nodes = [below, padOnly, road];
+        var pads = new Dictionary<(int X, int Y), NavNode> { [(padOnly.X, padOnly.Y)] = padOnly };
+        var byName = new Dictionary<string, NavNode>
+        {
+            [below.Name] = below,
+            [padOnly.Name] = padOnly,
+            [road.Name] = road
+        };
+        var landings = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { below.Name };
+        Assert.False(PadCrossings.Crosses(road, padOnly, pads, landings, byName));
+
+        var result = PadCrossings.Drop(nodes, TestWalkers.Flat, isIndoor: null);
+
+        Assert.Equal((0, 0), result);
+        Assert.Contains(padOnly.Name, road.Connects);
+        Assert.Contains(road.Name, padOnly.Connects);
+        var graph = new NavGraph("test", nodes);
+        Assert.True(graph.Travels(road.Name, padOnly.Name));
+        Assert.True(graph.Travels(padOnly.Name, below.Name));
+        Assert.False(graph.Travels(padOnly.Name, road.Name));
     }
 
     /// <summary>

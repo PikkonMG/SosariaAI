@@ -178,4 +178,36 @@ public class BoatRulesTests
 
         return n;
     }
+
+    [Theory]
+    [InlineData(Direction.North, Direction.East)]      // boat faces north, target east: steer starboard
+    [InlineData(Direction.East, Direction.North)]       // boat faces east, target east: straight ahead
+    [InlineData(Direction.South, Direction.West)]      // boat faces south, target east: turn to port
+    [InlineData(Direction.West, Direction.South)]      // boat faces west, target east: turn about
+    public void RelativeDirection_MatchesTheEngineMath(Direction facing, Direction expected)
+    {
+        var from = new Point3D(1500, 1700, BoatRules.DeepWaterZ);
+        var to = new Point3D(1560, 1700, BoatRules.DeepWaterZ); // straight east
+
+        Assert.Equal(expected, BoatRules.RelativeDirection(facing, from, to));
+    }
+
+    [Fact]
+    public void RelativeDirection_WrapsAroundTheCompass()
+    {
+        var from = new Point3D(1500, 1700, BoatRules.DeepWaterZ);
+        var north = new Point3D(1500, 1640, BoatRules.DeepWaterZ);
+
+        // A boat facing south must turn all the way round to reach a target north.
+        Assert.Equal(Direction.South, BoatRules.RelativeDirection(Direction.South, from, north));
+    }
+
+    [Theory]
+    [InlineData(false, false, Direction.North, Direction.North, BoatSailOrder.Steer)]   // first order
+    [InlineData(true, true, Direction.North, Direction.North, BoatSailOrder.Keep)]      // already on course: no new order
+    [InlineData(true, true, Direction.North, Direction.East, BoatSailOrder.Steer)]      // course changed
+    [InlineData(true, false, Direction.North, Direction.North, BoatSailOrder.Blocked)]  // engine stopped it: blocked
+    public void NextSailOrder_KeepsSteersOrStopsBlocked(
+        bool ordered, bool moving, Direction heading, Direction wanted, BoatSailOrder expected) =>
+        Assert.Equal(expected, BoatRules.NextSailOrder(ordered, moving, heading, wanted));
 }

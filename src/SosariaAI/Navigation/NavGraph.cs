@@ -114,14 +114,16 @@ public sealed class NavGraph
     /// <summary>
     /// Per neighbour of <paramref name="index"/>, true where the edge cannot be taken in the
     /// asked direction: out from this node, or (<paramref name="inbound"/>) in from the
-    /// neighbour. A one-way gate closes an edge, and so does a walk off a pad no gate lands on.
+    /// neighbour. A one-way gate closes an edge, and so does a walk off a pad no gate lands
+    /// on. A walk onto that pad stays open, because the pad takes the walker by its gate.
     /// </summary>
     public bool[] NeighborClosed(int index, bool inbound) => inbound ? _closedIn[index] : _closedOut[index];
 
     /// <summary>
     /// True when a person can go from <paramref name="from"/> to <paramref name="to"/>: a
-    /// walk, a two-way gate, or a one-way gate in its own direction. No walk leaves a pad that
-    /// no gate lands on (<see cref="IndexPadsOnly"/>).
+    /// walk, a two-way gate, or a one-way gate in its own direction. A walk may enter a pad
+    /// that no gate lands on, because entering it takes its gate; no walk leaves such a pad
+    /// (<see cref="IndexPadsOnly"/>).
     /// </summary>
     public bool Travels(string from, string to) =>
         !string.IsNullOrWhiteSpace(from) && !string.IsNullOrWhiteSpace(to) && !_oneWay.Contains(GateKey(to, from)) &&
@@ -145,6 +147,9 @@ public sealed class NavGraph
 
         return list;
     }
+
+    /// <summary>True when no gate lands on this node, but its own gate carries a walker off.</summary>
+    public bool IsPadOnly(string name) => !string.IsNullOrWhiteSpace(name) && _padsOnly.Contains(name);
 
     public bool IsGate(string from, string to)
     {
@@ -389,9 +394,10 @@ public sealed class NavGraph
     private static string GateKey(string from, string to) => from + GateKeySeparator + to;
 
     /// <summary>
-    /// The teleporter pads no gate sets a person down on. A person on such a pad walked onto
-    /// it and was carried off at once, so no walk leaves it: a plan that walked across the pad
-    /// at (1629,3320) to the street beyond was sent back into the Trinsic passage every time.
+    /// The teleporter pads no gate sets a person down on. A person who walks onto such a pad is
+    /// carried off at once, so no walk leaves it: a plan that walked off the pad at
+    /// (1629,3320) was sent back into the Trinsic passage every time. A walk onto the pad is
+    /// kept, because the pad carries the walker through its own gate.
     /// A pad that is also a landing is left on foot as any landing is.
     /// </summary>
     private void IndexPadsOnly()

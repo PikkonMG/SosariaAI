@@ -719,7 +719,7 @@ public static class Traveler
 
         for (var i = 0; i < starts.Count; i++)
         {
-            if (keepIndoorStarts || !starts[i].Indoor)
+            if ((keepIndoorStarts || !starts[i].Indoor) && !graph.IsPadOnly(starts[i].Name))
             {
                 usable.Add(starts[i]);
             }

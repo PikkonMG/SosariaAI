@@ -34,6 +34,12 @@ public static class NavSearch
     public const double AvoidPenaltyTiles = 2000;
 
     /// <summary>
+    /// The tiny cost every walking leg carries over a gate, so a route that walks fewer tiles
+    /// wins an exact cost tie. Too small to change a route whose costs differ by even one tile.
+    /// </summary>
+    public const double WalkTieBreakTiles = 0.000001;
+
+    /// <summary>
     /// The road a walk from <paramref name="from"/> takes to <paramref name="to"/>, steered round
     /// <paramref name="avoid"/>; a gate weighs <paramref name="gateCost"/> tiles, or
     /// <see cref="DefaultGateCost"/> when it is negative. Empty when there is none.
@@ -185,7 +191,7 @@ public static class NavSearch
 
                     var step = neighborGate[i]
                         ? resolvedGateCost
-                        : NavMetric.Distance(hereNode.Location, nextNode.Location);
+                        : NavMetric.Distance(hereNode.Location, nextNode.Location) + WalkTieBreakTiles;
 
                     if (bars != null)
                     {

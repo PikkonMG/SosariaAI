@@ -19,7 +19,7 @@ public class WalkReachTests
     private const int FarX = 50;
     private const int LoopY = 200;
     private const int SideStartX = 30;
-    private const int TilePrecision = 6;
+    private const int TilePrecision = 5;
     private static readonly Point3D OnShore = new(1, 0, 0);
 
     [Fact]

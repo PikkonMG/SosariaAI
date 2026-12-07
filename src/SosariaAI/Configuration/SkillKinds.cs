@@ -41,6 +41,7 @@ public static class SkillKinds
     public const string Smith = "Smith";
     public const string PlayerVendor = "PlayerVendor";
     public const string Boat = "Boat";
+    public const string SosSail = "SosSail";
     public const string Mark = "Mark";
     public const string Heal = "Heal";
     public const string Alchemy = "Alchemy";

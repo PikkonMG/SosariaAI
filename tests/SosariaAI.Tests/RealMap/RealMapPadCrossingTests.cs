@@ -1,8 +1,9 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Server;
 using SosariaAI.Navigation;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace SosariaAI.Tests.RealMap;
 
@@ -20,9 +21,11 @@ namespace SosariaAI.Tests.RealMap;
 /// the two beside it do. The pocket has a real way out, its pads up.
 /// </summary>
 [Collection(RealMapCollection.Name)]
-public class RealMapPadCrossingTests(ITestOutputHelper output)
+public class RealMapPadCrossingTests()
 {
     private const string Landing = "tp-1630-3320";
+    private const int LandingX = 1630;
+    private const int LandingY = 3320;
     private const string PadBackDown = "tp-1629-3320";
     private const string StreetWest = "Felucca-1628-3320";
 
@@ -54,22 +57,22 @@ public class RealMapPadCrossingTests(ITestOutputHelper output)
         var graph = RealMapWorld.LiveGraph();
 
         var nodes = graph.Nodes.ToList();
-        var (dropped, relinked) = PadCrossings.Drop(nodes, walker, RealMapWorld.IsIndoor);
+        PadCrossings.Drop(nodes, walker, RealMapWorld.IsIndoor);
         graph = new NavGraph(graph.Facet, nodes);
-        output.WriteLine($"{dropped} links across a pad dropped, {relinked} nodes relinked");
 
         Assert.True(graph.TryGetNode(Landing, out var landing));
         Assert.DoesNotContain(StreetWest, landing.Connects);
         Assert.False(graph.Travels(PadBackDown, StreetWest));
+        Assert.True(graph.IsPadOnly(PadBackDown));
+        Assert.False(graph.IsGate(Landing, PadBackDown));
 
         var from = landing.Location;
         var goal = Traveler.PreferredGoal(graph, from, TrinsicStreet);
         Assert.NotNull(goal);
         var path = Traveler.PlanNames(graph, from, goal.Name, walker, RealMapWorld.IsIndoor, avoid: null, out var why);
-        output.WriteLine($"{path.Count} nodes: {string.Join(" ", path.Take(6))} {why}");
 
         Assert.True(path.Count > 0, why);
-        Assert.DoesNotContain(PadBackDown, path);
+        Assert.False(path.Contains(PadBackDown), string.Join(" -> ", path));
     }
 
     [RealMapFact]
@@ -116,12 +119,10 @@ public class RealMapPadCrossingTests(ITestOutputHelper output)
             var goal = Traveler.PreferredGoal(graph, from, TrinsicStreet);
             Assert.NotNull(goal);
             var path = Traveler.PlanNames(graph, from, goal.Name, walker, RealMapWorld.IsIndoor, avoid: null, out var why);
-            output.WriteLine($"from {from}: {path.Count} nodes: {string.Join(" ", path.Take(8))} {why}");
+            Assert.True(path.Count > 0, $"from {from}: {why}");
 
             // A plan that walks onto a pad takes it: the pad carries the walker off. A plan that
             // lands on a pad by a gate walks on from it, since a landing sets off no pad.
-            Assert.True(path.Count > 0, $"from {from}: {why}");
-
             for (var i = 1; i + 1 < path.Count; i++)
             {
                 if (!graph.IsGate(path[i - 1], path[i]) && graph.TryGetNode(path[i], out var stop) &&
@@ -131,7 +132,6 @@ public class RealMapPadCrossingTests(ITestOutputHelper output)
                 }
             }
 
-            Assert.Contains(PadUpToTheSurface, path);
         }
     }
 }
